@@ -1,328 +1,911 @@
+"use strict";
+
+/* ==================================================
+   CONFIGURACIÓN
+================================================== */
+
+// Contacto del desarrollador para la demo.
+
+const clinicWhatsApp = "5491176004462";
+
+const clinicInstagram =
+  "https://www.instagram.com/srodriguez.web/";
+
+const hasWhatsApp =
+  /^\d{8,15}$/.test(clinicWhatsApp);
+
+
+/* ==================================================
+   NAVEGACIÓN DESPLEGABLE
+================================================== */
+
+const siteHeader = document.querySelector(".site-header");
+
 const menuToggle = document.querySelector(".menu-toggle");
+
 const mainNav = document.querySelector("#main-nav");
+
 const menuLabel = document.querySelector(".menu-toggle-label");
 
-if (menuToggle && mainNav) {
-  function setMenuOpen(isOpen) {
-    menuToggle.setAttribute("aria-expanded", String(isOpen));
-    menuToggle.setAttribute(
-      "aria-label",
-      isOpen ? "Cerrar menú" : "Abrir menú"
-    );
+function isMenuOpen() {
 
-    mainNav.hidden = !isOpen;
+  return menuToggle.getAttribute("aria-expanded") === "true";
 
-    if (menuLabel) {
-      menuLabel.textContent = isOpen ? "Cerrar" : "Menú";
-    }
-  }
-
-  setMenuOpen(false);
-
-  menuToggle.addEventListener("click", () => {
-    const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
-    setMenuOpen(!isOpen);
-  });
-
-  mainNav.querySelectorAll("a").forEach((link) => {
-    link.addEventListener("click", () => {
-      setMenuOpen(false);
-    });
-  });
-
-  document.addEventListener("click", (event) => {
-    const clickedInside =
-      mainNav.contains(event.target) ||
-      menuToggle.contains(event.target);
-
-    if (!clickedInside) {
-      setMenuOpen(false);
-    }
-  });
-
-  document.addEventListener("keydown", (event) => {
-    const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
-
-    if (event.key === "Escape" && isOpen) {
-      setMenuOpen(false);
-      menuToggle.focus();
-    }
-  });
 }
 
-const treatmentItems = document.querySelectorAll(".treatment");
+function setMenuOpen(isOpen) {
+
+  menuToggle.setAttribute(
+    "aria-expanded",
+    String(isOpen)
+  );
+
+  menuToggle.setAttribute(
+    "aria-label",
+    isOpen ? "Cerrar menú" : "Abrir menú"
+  );
+
+  menuLabel.textContent =
+    isOpen ? "Cerrar" : "Menú";
+
+  mainNav.hidden = !isOpen;
+
+  if (isOpen) {
+
+    siteHeader.classList.remove("is-hidden");
+
+  }
+
+  updateHeaderAppearance();
+
+}
+
+function updateHeaderAppearance() {
+
+  const solid =
+    window.scrollY > 30 || isMenuOpen();
+
+  siteHeader.classList.toggle("is-solid", solid);
+
+}
+
+menuToggle.hidden = false;
+
+setMenuOpen(false);
+
+menuToggle.addEventListener("click", () => {
+
+  setMenuOpen(!isMenuOpen());
+
+});
+
+mainNav.querySelectorAll("a").forEach((link) => {
+
+  link.addEventListener("click", () => {
+
+    setMenuOpen(false);
+
+    const destination = document.querySelector(
+      link.getAttribute("href")
+    );
+
+    if (destination) {
+
+      const heading = destination.querySelector("h1, h2");
+
+      if (heading) {
+
+        heading.setAttribute("tabindex", "-1");
+
+        heading.focus({
+          preventScroll: true
+        });
+
+        heading.addEventListener(
+          "blur",
+          () => heading.removeAttribute("tabindex"),
+          { once: true }
+        );
+
+      }
+
+    }
+
+  });
+
+});
+
+document.addEventListener("click", (event) => {
+
+  if (!isMenuOpen()) return;
+
+  const clickedInside =
+
+    mainNav.contains(event.target) ||
+
+    menuToggle.contains(event.target);
+
+  if (!clickedInside) {
+
+    setMenuOpen(false);
+
+  }
+
+});
+
+document.addEventListener("keydown", (event) => {
+
+  if (event.key === "Escape" && isMenuOpen()) {
+
+    setMenuOpen(false);
+
+    menuToggle.focus();
+
+  }
+
+});
+
+
+/* ==================================================
+   NAVBAR DINÁMICO SEGÚN EL SCROLL
+================================================== */
+
+let previousScroll = Math.max(0, window.scrollY);
+
+let accumulatedScroll = 0;
+
+let scrollPending = false;
+
+function showHeader() {
+
+  siteHeader.classList.remove("is-hidden");
+
+  accumulatedScroll = 0;
+
+}
+
+function handleHeaderScroll() {
+
+  const maxScroll = Math.max(
+
+    0,
+
+    document.documentElement.scrollHeight -
+    window.innerHeight
+
+  );
+
+  const currentScroll = Math.max(
+
+    0,
+
+    Math.min(window.scrollY, maxScroll)
+
+  );
+
+  const difference =
+    currentScroll - previousScroll;
+
+  previousScroll = currentScroll;
+
+  updateHeaderAppearance();
+
+  const keyboardNavigation =
+
+    siteHeader.querySelector(":focus-visible") !== null;
+
+  if (
+    currentScroll <= 90 ||
+    isMenuOpen() ||
+    keyboardNavigation
+  ) {
+
+    showHeader();
+
+    return;
+
+  }
+
+  if (difference === 0) return;
+
+  if (
+    Math.sign(difference) !==
+    Math.sign(accumulatedScroll)
+  ) {
+
+    accumulatedScroll = 0;
+
+  }
+
+  accumulatedScroll += difference;
+
+  // Ocultar después de un desplazamiento descendente.
+
+  if (accumulatedScroll > 28) {
+
+    siteHeader.classList.add("is-hidden");
+
+    accumulatedScroll = 0;
+
+  }
+
+  // Mostrar nuevamente al subir.
+
+  else if (accumulatedScroll < -12) {
+
+    showHeader();
+
+  }
+
+}
+
+window.addEventListener(
+
+  "scroll",
+
+  () => {
+
+    if (scrollPending) return;
+
+    scrollPending = true;
+
+    requestAnimationFrame(() => {
+
+      handleHeaderScroll();
+
+      scrollPending = false;
+
+    });
+
+  },
+
+  { passive: true }
+
+);
+
+siteHeader.addEventListener("focusin", showHeader);
+
+window.addEventListener("resize", () => {
+
+  previousScroll = Math.max(0, window.scrollY);
+
+  showHeader();
+
+  updateHeaderAppearance();
+
+});
+
+updateHeaderAppearance();
+
+
+/* ==================================================
+   ANIMACIONES AL RECORRER LA PÁGINA
+================================================== */
+
+const reducedMotion = window.matchMedia(
+  "(prefers-reduced-motion: reduce)"
+);
+
+const revealElements =
+  document.querySelectorAll(".reveal");
+
+if ("IntersectionObserver" in window) {
+
+  const revealObserver = new IntersectionObserver(
+
+    (entries, observer) => {
+
+      entries.forEach((entry) => {
+
+        if (!entry.isIntersecting) return;
+
+        entry.target.classList.add("is-visible");
+
+        // La animación solo se reproduce una vez.
+
+        observer.unobserve(entry.target);
+
+      });
+
+    },
+
+    {
+      threshold: 0.12,
+      rootMargin: "0px 0px -10px 0px"
+    }
+
+  );
+
+  revealElements.forEach((element) => {
+
+    revealObserver.observe(element);
+
+  });
+
+  if (!reducedMotion.matches) {
+
+    document.documentElement.classList.add(
+      "motion-ready"
+    );
+
+  }
+
+  reducedMotion.addEventListener("change", (event) => {
+
+    document.documentElement.classList.toggle(
+
+      "motion-ready",
+
+      !event.matches
+
+    );
+
+  });
+
+}
+
+
+/* ==================================================
+   TRATAMIENTOS DESPLEGABLES
+================================================== */
+
+const treatmentItems =
+  document.querySelectorAll(".treatment");
 
 treatmentItems.forEach((currentItem) => {
+
   currentItem.addEventListener("toggle", () => {
+
     if (!currentItem.open) return;
 
     treatmentItems.forEach((otherItem) => {
-      if (otherItem !== currentItem) {
+
+      if (
+        otherItem !== currentItem &&
+        otherItem.open
+      ) {
+
         otherItem.open = false;
+
       }
+
     });
+
   });
+
 });
 
-// Número de la clínica, con código de país y solo dígitos.
-// Vacío = modo demostración.
-const clinicWhatsApp = "5491176004462";
 
-const appointmentForm = document.querySelector("#appointment-form");
+/* ==================================================
+   SOLICITUD DE CONSULTA
+================================================== */
+
+const appointmentForm =
+  document.querySelector("#appointment-form");
 
 if (appointmentForm) {
-  const steps = [...appointmentForm.querySelectorAll(".appointment-step")];
-  const backButton = document.querySelector("#appointment-back");
-  const nextButton = document.querySelector("#appointment-next");
-  const progressLabel = document.querySelector("#appointment-step-label");
-  const progressFill = document.querySelector("#appointment-progress-fill");
 
-  const result = document.querySelector("#appointment-result");
-  const summary = document.querySelector("#appointment-summary");
-  const resultTitle = document.querySelector("#appointment-result-title");
-  const status = document.querySelector("#appointment-status");
-  const whatsappLink = document.querySelector("#appointment-whatsapp");
-  const editButton = document.querySelector("#appointment-edit");
+  const steps = Array.from(
 
-  const treatmentSelect = document.querySelector("#appointment-treatment");
-  const nameInput = document.querySelector("#appointment-name");
-  const phoneInput = document.querySelector("#appointment-phone");
+    appointmentForm.querySelectorAll(
+      ".appointment-step"
+    )
 
-  const stepNames = ["Tu consulta", "Tu disponibilidad", "Tus datos"];
+  );
+
+  const backButton =
+    document.querySelector("#appointment-back");
+
+  const nextButton =
+    document.querySelector("#appointment-next");
+
+  const progressLabel =
+    document.querySelector("#appointment-step-label");
+
+  const progressFill =
+    document.querySelector("#appointment-progress-fill");
+
+  const result =
+    document.querySelector("#appointment-result");
+
+  const summary =
+    document.querySelector("#appointment-summary");
+
+  const resultTitle =
+    document.querySelector("#appointment-result-title");
+
+  const status =
+    document.querySelector("#appointment-status");
+
+  const whatsappLink =
+    document.querySelector("#appointment-whatsapp");
+
+  const editButton =
+    document.querySelector("#appointment-edit");
+
+  const treatmentSelect =
+    document.querySelector("#appointment-treatment");
+
+  const nameInput =
+    document.querySelector("#appointment-name");
+
+  const phoneInput =
+    document.querySelector("#appointment-phone");
+
+  const stepNames = [
+
+    "Tu consulta",
+
+    "Tu disponibilidad",
+
+    "Tus datos"
+
+  ];
+
   let currentStep = 0;
 
+
+  /* ==================================================
+     MOSTRAR UN PASO
+  ================================================== */
+
   function showStep(index, moveFocus = true) {
+
+    if (index < 0 || index >= steps.length) return;
+
     currentStep = index;
 
     steps.forEach((step, stepIndex) => {
+
       step.hidden = stepIndex !== index;
+
     });
 
     backButton.hidden = index === 0;
+
     nextButton.textContent =
-      index === steps.length - 1 ? "Revisar solicitud" : "Continuar";
+
+      index === steps.length - 1
+
+        ? "Revisar solicitud"
+
+        : "Continuar";
 
     progressLabel.textContent =
+
       `Paso ${index + 1} de ${steps.length} · ${stepNames[index]}`;
 
-    progressFill.style.width = `${((index + 1) / steps.length) * 100}%`;
+    progressFill.style.width =
+
+      `${((index + 1) / steps.length) * 100}%`;
 
     if (moveFocus) {
-      steps[index].querySelector("input, select").focus();
+
+      const firstField = steps[index].querySelector(
+        "input, select"
+      );
+
+      firstField?.focus({
+        preventScroll: true
+      });
+
     }
+
   }
 
+
+  /* ==================================================
+     VALIDACIÓN
+  ================================================== */
+
   function validateStep(index) {
-    nameInput.setCustomValidity(
-      nameInput.value.trim() ? "" : "Ingresá tu nombre."
+
+    const fields = Array.from(
+
+      steps[index].querySelectorAll(
+        "input, select"
+      )
+
     );
 
-    const phoneValue = phoneInput.value.trim();
-    const phoneDigits = phoneValue.replace(/\D/g, "");
+    if (fields.includes(nameInput)) {
 
-    const validPhone =
-      /^[+\d\s().-]+$/.test(phoneValue) &&
-      phoneDigits.length >= 8 &&
-      phoneDigits.length <= 15;
+      nameInput.setCustomValidity(
 
-    phoneInput.setCustomValidity(
-      validPhone ? "" : "Ingresá un teléfono válido, incluyendo la característica."
+        nameInput.value.trim()
+
+          ? ""
+
+          : "Ingresá un nombre de ejemplo."
+
+      );
+
+    }
+
+    if (fields.includes(phoneInput)) {
+
+      const phoneValue = phoneInput.value.trim();
+
+      const phoneDigits = phoneValue.replace(/\D/g, "");
+
+      const validPhone =
+
+        /^[+\d\s().-]+$/.test(phoneValue) &&
+
+        phoneDigits.length >= 8 &&
+
+        phoneDigits.length <= 15;
+
+      phoneInput.setCustomValidity(
+
+        validPhone
+
+          ? ""
+
+          : "Ingresá un teléfono de ejemplo válido."
+
+      );
+
+    }
+
+    const invalidField = fields.find(
+
+      (field) => !field.checkValidity()
+
     );
-
-    const fields = [...steps[index].querySelectorAll("input, select")];
-    const invalidField = fields.find((field) => !field.checkValidity());
 
     if (invalidField) {
+
+      showStep(index, false);
+
+      invalidField.focus();
+
       invalidField.reportValidity();
+
       return false;
+
     }
 
     return true;
+
   }
 
-  nameInput.addEventListener("input", () => nameInput.setCustomValidity(""));
-  phoneInput.addEventListener("input", () => phoneInput.setCustomValidity(""));
+  nameInput.addEventListener("input", () => {
+
+    nameInput.setCustomValidity("");
+
+  });
+
+  phoneInput.addEventListener("input", () => {
+
+    phoneInput.setCustomValidity("");
+
+  });
+
+
+  /* ==================================================
+     RESUMEN DE LA SOLICITUD
+  ================================================== */
 
   function showSummary() {
+
     const data = new FormData(appointmentForm);
 
     const values = {
-      treatment: data.get("treatment"),
-      day: data.get("day"),
-      time: data.get("time"),
-      name: data.get("name").trim(),
-      phone: data.get("phone").trim()
+
+      treatment: String(data.get("treatment") || ""),
+
+      day: String(data.get("day") || ""),
+
+      time: String(data.get("time") || ""),
+
+      name: String(data.get("name") || "").trim(),
+
+      phone: String(data.get("phone") || "").trim()
+
     };
 
     const rows = [
+
       ["Consulta", values.treatment],
+
       ["Día", values.day],
+
       ["Horario", values.time],
+
       ["Nombre", values.name],
+
       ["Teléfono", values.phone]
+
     ];
 
     summary.replaceChildren();
 
     rows.forEach(([label, value]) => {
+
       const row = document.createElement("div");
+
       const term = document.createElement("dt");
+
       const description = document.createElement("dd");
 
       term.textContent = label;
+
       description.textContent = value;
 
       row.append(term, description);
+
       summary.append(row);
+
     });
 
     const message = [
-      `Hola, soy ${values.name}. Quisiera solicitar una consulta.`,
+
+      "Hola Santiago, estoy probando tu demo de Alma Dental.",
+
       "",
-      `Motivo: ${values.treatment}`,
+
+      "Esta es una solicitud de ejemplo generada por el formulario:",
+
+      "",
+
+      `Motivo de consulta: ${values.treatment}`,
+
       `Día de preferencia: ${values.day}`,
+
       `Franja horaria: ${values.time}`,
-      `Mi teléfono: ${values.phone}`,
+
+      `Nombre de ejemplo: ${values.name}`,
+
+      `Teléfono de ejemplo: ${values.phone}`,
+
       "",
-      "¿Podrían confirmarme la disponibilidad?"
+
+      "Me interesa conocer cómo se podría implementar esta funcionalidad en una web real."
+
     ].join("\n");
 
-    const isConfigured = /^\d{8,15}$/.test(clinicWhatsApp);
+    whatsappLink.hidden = !hasWhatsApp;
 
-    whatsappLink.hidden = !isConfigured;
+    if (hasWhatsApp) {
 
-    if (isConfigured) {
       whatsappLink.href =
+
         `https://wa.me/${clinicWhatsApp}?text=${encodeURIComponent(message)}`;
 
       status.textContent =
-        "Todavía no se envió la solicitud. Abrí WhatsApp, revisá el mensaje y envialo para consultar disponibilidad.";
+
+        "Todavía no se enviaron datos. Podés abrir WhatsApp, revisar el mensaje de prueba y decidir si enviarlo al desarrollador. No se reservará ningún turno.";
+
     } else {
+
       whatsappLink.removeAttribute("href");
 
       status.textContent =
-        "Modo demostración: no se enviaron datos ni se reservó un turno. El contacto por WhatsApp se habilitará al configurar el número de la clínica.";
+
+        "Modo demostración. No se enviaron datos ni se reservó ningún turno.";
+
     }
 
     appointmentForm.hidden = true;
+
     result.hidden = false;
-    resultTitle.focus();
+
+    resultTitle.focus({
+      preventScroll: true
+    });
+
+    resultTitle.scrollIntoView({
+
+      behavior: reducedMotion.matches
+
+        ? "instant"
+
+        : "smooth",
+
+      block: "nearest"
+
+    });
+
   }
 
+
+  /* ==================================================
+     AVANZAR EN EL FORMULARIO
+  ================================================== */
+
   appointmentForm.addEventListener("submit", (event) => {
+
     event.preventDefault();
 
     if (!validateStep(currentStep)) return;
 
     if (currentStep < steps.length - 1) {
+
       showStep(currentStep + 1);
+
       return;
+
     }
 
-    // Verifica también los pasos anteriores antes de mostrar el resumen.
-    for (let index = 0; index < steps.length; index++) {
-      const invalidField = [...steps[index].querySelectorAll("input, select")]
-        .find((field) => !field.checkValidity());
+    // Validación completa antes del resumen.
 
-      if (invalidField) {
-        showStep(index);
-        invalidField.reportValidity();
+    for (let index = 0; index < steps.length; index++) {
+
+      if (!validateStep(index)) {
+
         return;
+
       }
+
     }
 
     showSummary();
+
   });
+
+
+  /* ==================================================
+     VOLVER AL PASO ANTERIOR
+  ================================================== */
 
   backButton.addEventListener("click", () => {
-    if (currentStep > 0) showStep(currentStep - 1);
+
+    if (currentStep > 0) {
+
+      showStep(currentStep - 1);
+
+    }
+
   });
+
+
+  /* ==================================================
+     EDITAR UNA SOLICITUD
+  ================================================== */
 
   editButton.addEventListener("click", () => {
+
     result.hidden = true;
+
     appointmentForm.hidden = false;
+
     showStep(0);
+
   });
 
-  // Conecta los enlaces de tratamientos con el formulario.
-  document.querySelectorAll(".treatment-link").forEach((link) => {
-    link.addEventListener("click", () => {
-      const treatmentName = link
-        .closest(".treatment")
-        .querySelector("h3")
-        .textContent.trim();
 
-      treatmentSelect.value = treatmentName;
+  /* ==================================================
+     CONECTAR TRATAMIENTOS CON EL FORMULARIO
+  ================================================== */
 
-      result.hidden = true;
-      appointmentForm.hidden = false;
-      showStep(0, false);
+  document.querySelectorAll("[data-treatment]")
+
+    .forEach((link) => {
+
+      link.addEventListener("click", () => {
+
+        const selectedTreatment =
+          link.dataset.treatment;
+
+        const validTreatment = Array.from(
+
+          treatmentSelect.options
+
+        ).some((option) => {
+
+          return option.value === selectedTreatment;
+
+        });
+
+        if (!validTreatment) return;
+
+        treatmentSelect.value = selectedTreatment;
+
+        result.hidden = true;
+
+        appointmentForm.hidden = false;
+
+        showStep(0, false);
+
+        treatmentSelect.focus({
+
+          preventScroll: true
+
+        });
+
+      });
+
     });
-  });
+
+
+  /* ==================================================
+     INICIALIZAR FORMULARIO
+  ================================================== */
+
+  appointmentForm.hidden = false;
 
   showStep(0, false);
+
 }
 
-// CONTACTO Y FOOTER
 
-const footerYear = document.querySelector("#footer-year");
-
-if (footerYear) {
-  footerYear.textContent = new Date().getFullYear();
-}
-
-// Usa el mismo número configurado en el formulario.
-const hasWhatsApp = /^\d{8,15}$/.test(clinicWhatsApp);
+/* ==================================================
+   WHATSAPP FLOTANTE Y FOOTER
+================================================== */
 
 if (hasWhatsApp) {
+
   const contactMessage = encodeURIComponent(
-    "Hola, quisiera hacer una consulta sobre Alma Dental."
+
+    "Hola Santiago, estuve viendo tu proyecto conceptual de Alma Dental y quisiera consultar sobre el desarrollo de una web similar."
+
   );
 
   const contactUrl =
+
     `https://wa.me/${clinicWhatsApp}?text=${contactMessage}`;
 
-  ["#whatsapp-float", "#footer-whatsapp"].forEach((selector) => {
-    const link = document.querySelector(selector);
+  ["#whatsapp-float", "#footer-whatsapp"]
 
-    if (link) {
+    .forEach((selector) => {
+
+      const link = document.querySelector(selector);
+
+      if (!link) return;
+
       link.href = contactUrl;
+
       link.target = "_blank";
+
       link.rel = "noopener noreferrer";
+
       link.hidden = false;
-    }
-  });
+
+    });
+
 }
 
-// Completá únicamente con perfiles que quieras vincular.
-// Si están vacíos, esos enlaces no se muestran.
-const clinicSocials = {
-  instagram: "https://www.instagram.com/srodriguez.web/",
-  facebook: ""
-};
 
-let visibleSocials = 0;
+/* ==================================================
+   INSTAGRAM
+================================================== */
 
-Object.entries(clinicSocials).forEach(([network, value]) => {
-  const link = document.querySelector(`#footer-${network}`);
+const instagramLink =
+  document.querySelector("#footer-instagram");
 
-  if (!link || !value.trim()) return;
+if (instagramLink && clinicInstagram) {
 
   try {
-    const url = new URL(value);
 
-    if (url.protocol !== "https:") return;
+    const url = new URL(clinicInstagram);
 
-    link.href = url.href;
-    link.hidden = false;
-    visibleSocials++;
+    if (url.protocol === "https:") {
+
+      instagramLink.href = url.href;
+
+      instagramLink.hidden = false;
+
+    }
+
   } catch {
-    // Un enlace incompleto no se muestra.
+
+    instagramLink.hidden = true;
+
   }
-});
 
-const socialNote = document.querySelector("#footer-social-note");
+}
 
-if (socialNote) {
-  socialNote.hidden = visibleSocials > 0;
+
+/* ==================================================
+   AÑO DEL FOOTER
+================================================== */
+
+const footerYear =
+  document.querySelector("#footer-year");
+
+if (footerYear) {
+
+  footerYear.textContent = new Date().getFullYear();
+
 }
