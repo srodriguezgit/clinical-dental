@@ -57,6 +57,7 @@ function setMenuOpen(isOpen) {
   }
 
   updateHeaderAppearance();
+  updateFloatingContact();
 
 }
 
@@ -156,6 +157,50 @@ let accumulatedScroll = 0;
 
 let scrollPending = false;
 
+let anchorNavigation = false;
+let anchorTimer;
+
+function beginAnchorNavigation() {
+  anchorNavigation = true;
+  showHeader();
+  clearTimeout(anchorTimer);
+  anchorTimer = setTimeout(() => {
+    anchorNavigation = false;
+    previousScroll = Math.max(0, window.scrollY);
+    accumulatedScroll = 0;
+  }, 220);
+}
+
+function updateFloatingContact() {
+  const floating = document.querySelector("#whatsapp-float");
+  if (!floating || floating.hidden) return;
+
+  const appointment = document.querySelector("#turnos")?.getBoundingClientRect();
+  const panel = document.querySelector(".appointment-panel")?.getBoundingClientRect();
+  const footer = document.querySelector(".site-footer")?.getBoundingClientRect();
+  const compact = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+  const height = window.innerHeight;
+  const button = floating.getBoundingClientRect();
+
+  const appointmentVisible = compact
+    ? appointment && appointment.top < height * 0.92 && appointment.bottom > 0
+    : panel && panel.top < button.bottom && panel.bottom > button.top &&
+      panel.left < button.right && panel.right > button.left;
+
+  const footerVisible = compact && footer && footer.top < height * 0.8;
+  floating.classList.toggle(
+    "is-suppressed",
+    Boolean(isMenuOpen() || appointmentVisible || footerVisible)
+  );
+}
+
+document.addEventListener("click", (event) => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link || !document.getElementById(link.getAttribute("href").slice(1))) return;
+
+  beginAnchorNavigation();
+});
+
 function showHeader() {
 
   siteHeader.classList.remove("is-hidden");
@@ -190,12 +235,25 @@ function handleHeaderScroll() {
 
   updateHeaderAppearance();
 
+  updateFloatingContact();
+
+  if (anchorNavigation) {
+    showHeader();
+    clearTimeout(anchorTimer);
+    anchorTimer = setTimeout(() => {
+      anchorNavigation = false;
+      previousScroll = Math.max(0, window.scrollY);
+      accumulatedScroll = 0;
+    }, 160);
+  }
+
   const keyboardNavigation =
 
     siteHeader.querySelector(":focus-visible") !== null;
 
   if (
     currentScroll <= 90 ||
+    anchorNavigation ||
     isMenuOpen() ||
     keyboardNavigation
   ) {
@@ -272,6 +330,7 @@ window.addEventListener("resize", () => {
   showHeader();
 
   updateHeaderAppearance();
+  updateFloatingContact();
 
 });
 
@@ -480,16 +539,30 @@ if (appointmentForm) {
       `${((index + 1) / steps.length) * 100}%`;
 
     if (moveFocus) {
+      const compact = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+      const legend = steps[index].querySelector("legend");
+      const firstField = steps[index].querySelector("input, select");
 
-      const firstField = steps[index].querySelector(
-        "input, select"
-      );
+      if (compact && legend) {
+        legend.setAttribute("tabindex", "-1");
+        legend.focus({ preventScroll: true });
+        legend.addEventListener("blur", () => legend.removeAttribute("tabindex"), { once: true });
 
-      firstField?.focus({
-        preventScroll: true
-      });
-
+        const progress = appointmentForm.querySelector(".appointment-progress");
+        const rect = progress.getBoundingClientRect();
+        if (rect.top < 100 || rect.top > window.innerHeight * 0.65) {
+          beginAnchorNavigation();
+          progress.scrollIntoView({
+            behavior: reducedMotion.matches ? "instant" : "smooth",
+            block: "start"
+          });
+        }
+      } else {
+        firstField?.focus({ preventScroll: true });
+      }
     }
+
+    updateFloatingContact();
 
   }
 
@@ -691,20 +764,18 @@ if (appointmentForm) {
 
     result.hidden = false;
 
+    updateFloatingContact();
+
     resultTitle.focus({
       preventScroll: true
     });
 
-    resultTitle.scrollIntoView({
+    const compact = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+    if (compact) beginAnchorNavigation();
 
-      behavior: reducedMotion.matches
-
-        ? "instant"
-
-        : "smooth",
-
-      block: "nearest"
-
+    (compact ? result : resultTitle).scrollIntoView({
+      behavior: reducedMotion.matches ? "instant" : "smooth",
+      block: compact ? "start" : "nearest"
     });
 
   }
@@ -808,11 +879,14 @@ if (appointmentForm) {
 
         showStep(0, false);
 
-        treatmentSelect.focus({
-
-          preventScroll: true
-
-        });
+        if (window.matchMedia("(pointer: coarse)").matches) {
+          const title = document.querySelector("#appointment-title");
+          title?.setAttribute("tabindex", "-1");
+          title?.focus({ preventScroll: true });
+          title?.addEventListener("blur", () => title.removeAttribute("tabindex"), { once: true });
+        } else {
+          treatmentSelect.focus({ preventScroll: true });
+        }
 
       });
 
@@ -864,6 +938,8 @@ if (hasWhatsApp) {
 
     });
 
+
+  updateFloatingContact();
 }
 
 
